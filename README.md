@@ -4,21 +4,30 @@ Write a private Python agent, play against it and benchmark it in a local resear
 
 No account, game package publication or upload is required. Use trusted game checkouts and agents. Tests and matches run local code with your permissions. A local report cannot certify which method produced it.
 
-## Link a game and create an agent
+## Install the SDK
 
-Start in this SDK checkout. Set `GAME` to your local [nhl94-ai](https://github.com/videogames-ai/nhl94-ai) checkout containing `vgsai-game.toml`. The paths below are examples. The SDK supports Python 3.10 and later. Use Python 3.12 for the full NHL94 walkthrough.
+The SDK supports Python 3.10 and later. Use Python 3.12 for the full NHL94 walkthrough. To install a published release in a virtual environment, run
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e .
+python -m pip install videogames-ai
+vgsai games
+```
 
+For development, install from the [SDK checkout](https://github.com/videogames-ai/videogames-ai) with `python -m pip install -e .` in an active virtual environment.
+
+## Link a game and create an agent
+
+Set `GAME` to your local [nhl94-ai](https://github.com/videogames-ai/nhl94-ai) checkout containing `vgsai-game.toml`. Run these commands from the workspace where you want to keep your agent.
+
+```bash
 GAME="$HOME/github/nhl94-ai"
 vgsai link "$GAME"
 vgsai games
 vgsai describe nhl94
-vgsai init nhl94 ../my-hockey-bot
-cd ../my-hockey-bot
+vgsai init nhl94 my-hockey-bot
+cd my-hockey-bot
 vgsai test
 ```
 
@@ -86,6 +95,6 @@ The CLI's `--json` flag writes one document to stdout. Diagnostics go to stderr.
 
 ## Development
 
-See [the game protocol](docs/game-protocol.md) to add a game without modifying this SDK. Codex and Claude Code can use the same CLI and [local agent skill](skills/videogames-ai/SKILL.md). Review assistant data settings before granting access to private code or models.
+See [the game protocol](https://github.com/videogames-ai/videogames-ai/blob/main/docs/game-protocol.md) to add a game without modifying this SDK. Codex and Claude Code can use the same CLI and [local agent skill](https://github.com/videogames-ai/videogames-ai/blob/main/skills/videogames-ai/SKILL.md). Review assistant data settings before granting access to private code or models.
 
-After installing the SDK, run `python -m unittest discover -s tests -v` from this repository. The offline suite uses a synthetic game. The [v0.1 plan](docs/sdk-v0.1-plan.md) describes scope and follow-up work. Inspect the original scripts with `git show stable-retro-scripts:README.md` on the local archive branch.
+After installing the SDK, run `python -m unittest discover -s tests -v` from this repository. The offline suite uses a synthetic game. The [v0.1 plan](https://github.com/videogames-ai/videogames-ai/blob/main/docs/sdk-v0.1-plan.md) describes scope and follow-up work. The [stable-retro-scripts archive](https://github.com/videogames-ai/videogames-ai/tree/stable-retro-scripts) contains the original scripts and models.
