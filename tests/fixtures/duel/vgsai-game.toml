@@ -1,0 +1,18 @@
+id = "duel"
+name = "Synthetic Duel"
+version = "1.0"
+protocol = 1
+
+[runner]
+command = ["python", "run.py"]
+
+[templates]
+default = "starter"
+files = ["vgsai.toml", "policy.py", "tests/test_policy.py"]
+
+[capabilities]
+benchmark = true
+play = true
+
+[description]
+buttons = ["GO"]

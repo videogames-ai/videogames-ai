@@ -1,0 +1,4 @@
+interface:
+  display_name: "videogames.ai"
+  short_description: "Build and benchmark local agents with vgsai"
+  default_prompt: "Use $videogames-ai to benchmark my agent against Classic and compare its performance on both sides."

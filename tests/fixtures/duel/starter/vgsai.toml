@@ -1,0 +1,5 @@
+game = "duel"
+agent = "policy:Bot"
+opponent = "dummy"
+pairs = 1
+seed = 100
