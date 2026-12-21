@@ -15,7 +15,7 @@ Work in the researcher's agent project. Check its instructions, `vgsai.toml` and
 
 ## Change one decision
 
-Edit the configured agent. A fresh instance receives `reset()`, one `act(observation)` per frame and `close()`. Return the full list of held buttons every frame. Return `[]` to release them. Account for `player is None`, intermissions and changes in `attacking_up`.
+Edit the configured agent. A fresh instance receives `reset()`, one `act(observation)` per decision and `close()`. Return the full list of held buttons every decision. For NHL94 online practice use `vgsai benchmark --ruleset standard-v1`. Expect native frame numbers to advance by four during continuous play. Return `[]` to release them. Account for `player is None`, intermissions and changes in `attacking_up`.
 
 For a first experiment, change only the distance at which the starter shoots. Add a synthetic test around the new decision boundary and rerun `vgsai test`. Repeat the baseline with the same fixture, timing, opponent and seed range, using a new directory such as `runs/after`.
 

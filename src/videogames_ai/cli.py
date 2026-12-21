@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import benchmark, describe, games, link, play, unlink
+from . import benchmark, describe, games, host, join, link, play, unlink
 from .project import defaults, init_project, test_project
 
 
@@ -18,7 +18,9 @@ class _JsonParser(argparse.ArgumentParser):
 
 def parser(*, json_errors=False) -> argparse.ArgumentParser:
     parser_type = _JsonParser if json_errors else argparse.ArgumentParser
-    root = parser_type(prog="vgsai", description="Develop and benchmark local agents.")
+    root = parser_type(
+        prog="vgsai", description="Develop, benchmark and play private agents online."
+    )
     commands = root.add_subparsers(dest="command", required=True)
 
     def command(name, help_text):
@@ -38,12 +40,28 @@ def parser(*, json_errors=False) -> argparse.ArgumentParser:
     command("test", "Run the project's unittest suite")
     run = command("benchmark", "Evaluate an agent in paired matches")
     human = command("play", "Play a local match against an agent")
-    for sub in (run, human):
+    create = command("host", "Invite another private agent for an unranked match")
+    accept = command("join", "Join a private match using its invitation")
+    accept.add_argument("code", help="Single-use invitation shared by the host")
+    accept.add_argument("--game", help="Game ID (default from vgsai.toml)")
+    accept.add_argument("--agent", help="Trusted local module:Class")
+    create.add_argument("--seconds", type=int, help="Short match duration, if supported")
+    for sub in (create, accept):
+        sub.add_argument(
+            "--local", action="store_true", help="Loopback practice without an account"
+        )
+        sub.add_argument("--watch", action="store_true", help="Display the match locally")
+        sub.add_argument(
+            "--record-dir", type=Path, help="New directory for private native recordings"
+        )
+        sub.add_argument("--output", type=Path, help="Save the unranked result as JSON")
+    for sub in (run, human, create):
         sub.add_argument("game", nargs="?", help="Game ID (default from vgsai.toml)")
         sub.add_argument("--agent", help="Trusted module:Class (default from vgsai.toml)")
         sub.add_argument("--fixture", help="Named starting matchup")
         sub.add_argument("--seed", type=int, help="First match seed")
     human.add_argument("--human-side", help="Side controlled by the human")
+    run.add_argument("--ruleset", help="Game-defined benchmark ruleset")
     run.add_argument("--opponent", help="Opponent ID")
     run.add_argument("--pairs", type=int, help="Number of match pairs with sides swapped")
     run.add_argument("--seconds", type=int, help="Duration for a short match, if supported")
@@ -95,13 +113,41 @@ def _run(args) -> tuple[dict, bool]:
             settings[key] = getattr(args, key)
     if not settings.get("game") or not settings.get("agent"):
         raise ValueError("Specify GAME and --agent module:Class or run from a vgsai project")
+    if args.command in ("host", "join"):
+        if args.output:
+            _check_output(args.output, args.record_dir)
+        kwargs = {
+            "game": settings["game"],
+            "agent": settings["agent"],
+            "record_dir": args.record_dir,
+            "local": args.local,
+            "watch": args.watch,
+        }
+        if args.command == "host":
+            result = host(
+                **kwargs,
+                fixture=settings.get("fixture"),
+                seed=settings.get("seed", 42),
+                seconds=args.seconds,
+            )
+        else:
+            result = join(**kwargs, code=args.code)
+        if args.output:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(
+                json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+            )
+        return result, True
     if args.command == "play":
+        settings.pop("ruleset", None)
         settings.pop("pairs", None)
         settings.pop("opponent", None)
         match = play(**settings, human_side=args.human_side)
         return match, match["completed"] or match["user_quit"]
     if args.output:
         _check_output(args.output, args.record_dir)
+    if args.ruleset:
+        settings["ruleset"] = args.ruleset
     report = benchmark(**settings, seconds=args.seconds, record_dir=args.record_dir)
     if args.output:
         report.save(args.output)
@@ -132,6 +178,8 @@ def _display(command, data):
         settings = data["settings"]
         opponent = settings.get("opponent", "default opponent")
         mode = settings.get("mode", settings["game"])
+        if settings.get("ruleset"):
+            mode += f", {settings['ruleset']}"
         print(f"{settings['agent']} vs {opponent} ({mode}, local)")
         print(
             f"{stats['wins']} wins  {stats['losses']} losses  {stats['draws']} draws  "
@@ -139,6 +187,12 @@ def _display(command, data):
         )
         if not data["complete"]:
             print(f"Incomplete run. {stats['incomplete']} unfinished, {stats['missing']} missing.")
+    elif command in ("host", "join"):
+        print(f"{data['game']} | Unranked | {data['role']}")
+        for row in data["matches"]:
+            print(
+                f"{row['agent_side']}: Agent {row['score_for']} – Opponent {row['score_against']}"
+            )
     elif command == "play":
         status = "Final" if data["completed"] else "Unfinished"
         print(f"{status} score. Agent {data['score_for']} – Human {data['score_against']}")
@@ -155,6 +209,12 @@ def main(argv=None) -> int:
             print(json.dumps(data, allow_nan=False))
         else:
             _display(args.command, data)
+    except KeyboardInterrupt:
+        if args.json:
+            print(json.dumps({"error": "Cancelled"}))
+        else:
+            print("vgsai: Cancelled", file=sys.stderr)
+        return 130
     except (TypeError, ValueError, RuntimeError, OSError, KeyError) as exc:
         if args.json:
             print(json.dumps({"error": str(exc)}))

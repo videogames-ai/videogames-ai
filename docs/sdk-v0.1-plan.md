@@ -18,7 +18,7 @@ The local `stable-retro-scripts` branch preserves the **82 tracked files** at `f
 
 The SDK provides the Python agent interface, `vgsai` CLI, local registry, project generation, process execution and common benchmark reports. A game repository supplies a versioned manifest, observation types, starter, controller mapping, native evaluation and replay.
 
-Start with `vgsai link /path/to/nhl94-ai`, then use `vgsai init nhl94 my-bot`. Link reads local files. Any checkout implementing the [local game protocol](game-protocol.md) can be used without creating a PyPI distribution or editing the SDK. The [quickstart](../README.md) covers the new project workflow.
+Start with `vgsai link /path/to/nhl94-ai`, then use `vgsai init nhl94 my-bot`. Link reads local files. Any checkout implementing the [local game protocol](game-protocol.md) can be used without creating a PyPI distribution or editing the SDK. The [quickstart](getting-started.md) covers the new project workflow.
 
 ## 3. Verify the split
 

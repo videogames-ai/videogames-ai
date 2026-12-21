@@ -1,16 +1,19 @@
-name: Publish SDK to PyPI
-run-name: ${{ inputs.version && format('Publish videogames-ai {0}', inputs.version) || 'Check PyPI distributions (dry run)' }}
+name: Release SDK to GitHub and PyPI
+run-name: ${{ inputs.version && format('Publish videogames-ai {0}', inputs.version) || 'Check SDK release (dry run)' }}
 
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Exact version to publish to PyPI. Leave blank for a dry run."
+        description: "Exact version for GitHub and PyPI (e.g. 0.2.0). Leave blank for a dry run."
         type: string
         required: false
         default: ""
 
 permissions: {}
+
+env:
+  REQUESTED_VERSION: ${{ inputs.version }}
 
 concurrency:
   group: pypi-release
@@ -28,23 +31,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Check the requested release
-        env:
-          REQUESTED_VERSION: ${{ inputs.version }}
+      - name: Check the version and preview release notes
         run: |
-          python - <<'PY'
-          import os, pathlib, tomllib
-
-          project = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]
-          if project["name"] != "videogames-ai":
-              raise SystemExit("Unexpected project name")
-          requested = os.environ["REQUESTED_VERSION"]
-          if requested and os.environ["GITHUB_REF"] != "refs/heads/main":
-              raise SystemExit("Publish from main only")
-          if requested and requested != project["version"]:
-              raise SystemExit(f"Expected version {project['version']}")
-          print("Checking", project["name"], project["version"])
-          PY
+          python .github/release.py check > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test release safeguards
+        run: python -m unittest discover -s .github -p 'test_release.py' -v
       - name: Build and check the source distribution and wheel
         run: |
           python -m pip install build twine
@@ -71,13 +63,34 @@ jobs:
             dist/*.tar.gz
           if-no-files-found: error
 
-  publish:
+  draft:
     if: github.ref == 'refs/heads/main' && inputs.version != ''
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.draft.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions
+          path: dist
+      - name: Stage the tested wheel and source archive on GitHub
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/release.py draft
+
+  publish:
+    needs: draft
+    runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/videogames-ai/
+      url: https://pypi.org/project/videogames-ai/${{ inputs.version }}/
     permissions:
       id-token: write
     steps:
@@ -87,3 +100,22 @@ jobs:
           path: dist
       - name: Publish the tested distributions with Trusted Publishing
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  finish:
+    needs: [draft, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: distributions
+          path: dist
+      - name: Verify PyPI and publish the matching GitHub release and tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ needs.draft.outputs.release_id }}
+        run: python3 .github/release.py finish

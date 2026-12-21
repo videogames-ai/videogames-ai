@@ -12,10 +12,33 @@ request = json.loads(args.request.read_text(encoding="utf-8"))
 assert request["protocol"] == 1
 assert Path(request["project"]).is_dir()
 assert request["agent"] == "policy:Bot"
+if request["operation"] == "online":
+    import os
+
+    from videogames_ai.peer import Peer
+
+    peer = Peer()
+    assert "VGSAI_ACCESS_TOKEN" not in os.environ
 print("Game diagnostics")
 header = {key: request[key] for key in ("operation", "game", "protocol")}
 seed = request["seed"]
-if request["operation"] == "play":
+if request["operation"] == "online":
+    own = int(request["role"] == "host")
+    message = peer.exchange({"seed": seed, "buttons": own})
+    assert message == {"seed": seed, "buttons": 1 - own}
+    peer.close()
+    result = {
+        "matches": [
+            {
+                "seed": seed,
+                "agent_side": request["role"],
+                "completed": True,
+                "score_for": own,
+                "score_against": 1 - own,
+            }
+        ]
+    }
+elif request["operation"] == "play":
     result = {
         "human_side": request.get("human_side", "red"),
         "seed": seed,

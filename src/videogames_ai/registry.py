@@ -64,7 +64,11 @@ class Game:
             paths.append(str(temp))
         if os.environ.get("PYTHONPATH"):
             paths.extend(os.path.abspath(p) for p in os.environ["PYTHONPATH"].split(os.pathsep))
-        return {**os.environ, "PYTHONPATH": os.pathsep.join(paths)}
+        env = {**os.environ, "PYTHONPATH": os.pathsep.join(paths)}
+        # The SDK alone needs room credentials, including when a user tests an agent.
+        for key in ("VGSAI_ACCESS_TOKEN", "VGSAI_SUPABASE_KEY", "VGSAI_SUPABASE_URL"):
+            env.pop(key, None)
+        return env
 
 
 def _read(root: Path, python: str | None = None) -> Game:

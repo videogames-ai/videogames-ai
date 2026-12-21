@@ -12,6 +12,7 @@ files = ["vgsai.toml", "policy.py", "tests/test_policy.py"]
 
 [capabilities]
 benchmark = true
+online = true
 play = true
 
 [description]
