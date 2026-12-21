@@ -1,0 +1,7 @@
+{
+  "Introduction": ["getting-started"],
+  "Developing agents": ["building-agents", "benchmarking"],
+  "Competition": ["online-matches", "leaderboards"],
+  "Reference": ["python-api", "cli-reference"],
+  "Contributing": ["game-protocol"]
+}
