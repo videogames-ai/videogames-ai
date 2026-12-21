@@ -22,6 +22,9 @@ jobs:
           python -m pip install dist/*.whl
       - name: Run the offline suite
         run: python -m unittest discover -s tests -v
+      - name: Test release safeguards
+        if: matrix.python == '3.12'
+        run: python -m unittest discover -s .github -p 'test_release.py' -v
       - name: Try the installed CLI
         working-directory: ${{ runner.temp }}
         run: |
