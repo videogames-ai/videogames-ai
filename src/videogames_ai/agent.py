@@ -16,7 +16,7 @@ class Agent(ABC, Generic[Observation]):
 
     @abstractmethod
     def act(self, observation: Observation) -> Sequence[str]:
-        """Return all buttons held for this frame. An empty sequence releases them."""
+        """Return all buttons held until the next decision. An empty sequence releases them."""
 
     def close(self) -> None:
         """Release any resources at the end of a match."""

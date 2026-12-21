@@ -37,7 +37,15 @@ def defaults(path: Path = CONFIG) -> dict:
         return {}
     with path.open("rb") as stream:
         data = tomllib.load(stream)
-    types = {"game": str, "agent": str, "opponent": str, "fixture": str, "seed": int, "pairs": int}
+    types = {
+        "game": str,
+        "agent": str,
+        "opponent": str,
+        "fixture": str,
+        "ruleset": str,
+        "seed": int,
+        "pairs": int,
+    }
     for key, value in data.items():
         if key not in types or type(value) is not types[key]:
             raise ValueError(f"Unknown setting or invalid type in {CONFIG}: {key}")

@@ -4,18 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "videogames-ai"
-version = "0.1.0"
-description = "Build and benchmark local game-playing agents"
+version = "0.2.0"
+description = "Build, benchmark and play private game agents online"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = ["tomli>=2; python_version < '3.11'"]
+dependencies = ["websockets>=15,<18", "tomli>=2; python_version < '3.11'"]
 
 [project.urls]
 Homepage = "https://www.videogames.ai/"
 Documentation = "https://www.videogames.ai/docs/"
 Repository = "https://github.com/videogames-ai/videogames-ai"
+Changelog = "https://github.com/videogames-ai/videogames-ai/releases"
 Issues = "https://github.com/videogames-ai/videogames-ai/issues"
 
 [project.scripts]

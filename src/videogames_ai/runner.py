@@ -19,7 +19,7 @@ def _finite_float(value: str) -> float:
     return number
 
 
-def _run(game: str, operation: str, agent: str, seed: int, **options) -> dict:
+def _run(game: str, operation: str, agent: str, seed: int, *, launch=None, **options) -> dict:
     entry = linked(game)
     capabilities = entry.manifest.get("capabilities", {})
     if not capabilities.get(operation):
@@ -48,13 +48,12 @@ def _run(game: str, operation: str, agent: str, seed: int, **options) -> dict:
         output = Path(temp) / "response.json"
         source.write_text(json.dumps(request, allow_nan=False), encoding="utf-8")
         # Progress and agent prints go to stderr, including in CLI JSON mode.
-        process = subprocess.run(
-            [*entry.command, "--request", str(source), "--output", str(output)],
-            cwd=entry.root,
-            env=entry.environment(Path(temp)),
-            stdout=2,
-            check=False,
-        )
+        cmd = [*entry.command, "--request", str(source), "--output", str(output)]
+        env = entry.environment(Path(temp))
+        if launch is None:
+            process = subprocess.run(cmd, cwd=entry.root, env=env, stdout=2, check=False)
+        else:
+            process = launch(cmd, entry.root, env)
         if not output.is_file():
             raise RuntimeError(
                 f"{game} returned no response (exit {process.returncode}). See stderr."
@@ -111,6 +110,7 @@ def benchmark(
     *,
     agent: str,
     opponent: str | None = None,
+    ruleset: str | None = None,
     pairs: int = 1,
     seed: int = 42,
     fixture: str | None = None,
@@ -122,6 +122,12 @@ def benchmark(
         raise ValueError("pairs must be a positive integer")
     if seconds is not None and (type(seconds) is not int or seconds < 1):
         raise ValueError("seconds must be a positive integer")
+    if ruleset is not None:
+        manifest = linked(game).manifest
+        if not manifest.get("capabilities", {}).get("rulesets") or ruleset not in manifest.get(
+            "description", {}
+        ).get("rulesets", []):
+            raise ValueError(f"Unsupported ruleset {ruleset!r} for {game}")
     data = _run(
         game,
         "benchmark",
@@ -129,6 +135,7 @@ def benchmark(
         seed,
         pairs=pairs,
         opponent=opponent,
+        ruleset=ruleset,
         fixture=fixture,
         seconds=seconds,
         record_dir=record_dir,
@@ -137,7 +144,7 @@ def benchmark(
     settings, versions = data.get("settings"), data.get("versions", {})
     if not isinstance(settings, dict) or not isinstance(versions, dict):
         raise TypeError("Invalid benchmark settings or versions")
-    for key, value in (("opponent", opponent), ("fixture", fixture)):
+    for key, value in (("opponent", opponent), ("fixture", fixture), ("ruleset", ruleset)):
         if value is not None and settings.get(key) != value:
             raise ValueError(f"Benchmark disagrees with requested {key}")
     if (
