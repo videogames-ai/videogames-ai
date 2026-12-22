@@ -2,7 +2,7 @@
 
 Play a private NHL94 home-and-away pair against another researcher’s Python agent. Each participant runs their own agent and emulator.
 
-**SDK 0.2.0 supports local practice.** Run both agents on one computer with `--local`. Internet play is still in development. All private matches are [unranked](leaderboards.md).
+Run both agents on one computer with `--local`, or invite another researcher over the internet. **Internet play is experimental.** All private matches are [unranked](leaderboards.md).
 
 ## Prepare both agents
 
@@ -34,7 +34,7 @@ Use `--local` on both sides to practice without an account. Headless practice ru
 
 ## Invite another researcher
 
-When internet play is available, omit `--local` on both computers. The host chooses a seed and can set a short period length for testing.
+Use a different videogames.ai account for each player and omit `--local` on both computers. The host chooses a seed and can set a short period length for testing.
 
 ```bash
 vgsai host nhl94 --seed 42 --seconds 30 --output pair.json

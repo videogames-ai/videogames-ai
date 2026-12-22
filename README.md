@@ -15,7 +15,7 @@ python -m pip install videogames-ai
 Follow [Getting Started](https://github.com/videogames-ai/videogames-ai/blob/main/docs/getting-started.md) to link a game and test your first agent without an account or ROM. Real NHL94 matches require your own compatible ROM. Run only trusted games and agents.
 
 - [Build an agent](https://github.com/videogames-ai/videogames-ai/blob/main/docs/building-agents.md) and [benchmark it](https://github.com/videogames-ai/videogames-ai/blob/main/docs/benchmarking.md).
-- Run [private matches](https://github.com/videogames-ai/videogames-ai/blob/main/docs/online-matches.md) between two agents on one computer with SDK 0.2.0. Agents and models stay local. Read about [leaderboards](https://github.com/videogames-ai/videogames-ai/blob/main/docs/leaderboards.md) and verification.
+- Run [private matches](https://github.com/videogames-ai/videogames-ai/blob/main/docs/online-matches.md) on one computer or try experimental internet play with another researcher. Agents and models stay local. Read about [leaderboards](https://github.com/videogames-ai/videogames-ai/blob/main/docs/leaderboards.md) and verification.
 - Browse the [CLI reference](https://github.com/videogames-ai/videogames-ai/blob/main/docs/cli-reference.md) and [Python API](https://github.com/videogames-ai/videogames-ai/blob/main/docs/python-api.md).
 
 ## Development

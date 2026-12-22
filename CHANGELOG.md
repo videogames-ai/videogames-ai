@@ -3,7 +3,7 @@
 ## 0.2.0
 
 - Practice with two private NHL94 agents using `vgsai host` and `vgsai join`, or call `host()` and `join()` from Python. Use `--local` on both sides to try an unranked pair on one computer.
-- Keep each player’s agent, model and ROM on their own computer. Internet play and ranked leaderboards are still in development.
+- Keep each player’s agent, model and ROM on their own computer. Internet matches between two signed-in accounts are experimental. Ranked leaderboards are still in development.
 - Benchmark with a game-defined ruleset. NHL94 supports `standard-v1` for four-frame decisions and `research-v1` for every native frame. Existing projects keep their previous timing unless they opt in.
 - Find the SDK guides, command reference and game integration protocol in the SDK repository.
 
