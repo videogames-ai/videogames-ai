@@ -4,7 +4,7 @@ A benchmark measures your agent against a known opponent. For NHL94, a pair mean
 
 ## Choose a decision rate
 
-From a [configured agent project](getting-started.md), check that the game runs before starting a longer experiment. For the SDK 0.2 preview, use the same rules as private matches.
+From a [configured agent project](getting-started.md), check that the game runs before starting a longer experiment. Use `standard-v1` to practice with the same rules as private matches.
 
 ```bash
 vgsai benchmark --ruleset standard-v1 --seconds 30

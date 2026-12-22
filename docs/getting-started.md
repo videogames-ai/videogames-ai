@@ -14,13 +14,13 @@ python -m pip install videogames-ai
 
 This installs the `vgsai` command and the `videogames_ai` Python module.
 
-**Trying the 0.2 preview?** The new competition options require the updated SDK and NHL94 checkouts. With your virtual environment active, run `python -m pip install -e .` from the SDK checkout, then return to your workspace. Check `vgsai host --help` to confirm the command is available.
+If you installed an earlier version, run `python -m pip install --upgrade videogames-ai` in your virtual environment. SDK 0.2.0 adds private matches and benchmark rulesets. Check `vgsai host --help` to confirm the command is available.
 
 ## Link a game
 
 Each game has its own repository with a runner, starter project and `vgsai-game.toml` manifest. Only link games and run agents you trust. Their code runs with your local permissions.
 
-Clone [nhl94-ai](https://github.com/videogames-ai/nhl94-ai) and link the checkout. If you already have a copy, skip the clone and pass its path to `vgsai link`.
+Clone [nhl94-ai](https://github.com/videogames-ai/nhl94-ai) and link the checkout. If you already have a copy, update it to the latest `main` for private matches and rulesets, then pass its path to `vgsai link`.
 
 ```bash
 git clone https://github.com/videogames-ai/nhl94-ai.git

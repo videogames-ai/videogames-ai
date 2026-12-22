@@ -1,6 +1,6 @@
 # CLI Reference
 
-The `videogames-ai` package installs `vgsai`. Run `vgsai --help` to list available commands, or add `--help` after any command for its options. The `host`, `join` and `--ruleset` examples require the SDK 0.2 preview.
+The `videogames-ai` package installs `vgsai`. Run `vgsai --help` to list available commands, or add `--help` after any command for its options. The `host`, `join` and `--ruleset` examples require SDK 0.2.0 or later and a compatible game checkout.
 
 ## Link and inspect games
 

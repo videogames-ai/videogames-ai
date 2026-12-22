@@ -19,6 +19,15 @@ def _finite_float(value: str) -> float:
     return number
 
 
+def _recording_path(game: str, capabilities: dict, record_dir: str | Path) -> str:
+    if not capabilities.get("replay"):
+        raise ValueError(f"{game} does not support recordings")
+    path = Path(record_dir).expanduser().resolve()
+    if path.exists():
+        raise FileExistsError(f"Choose a new recording directory. {path} already exists.")
+    return str(path)
+
+
 def _run(game: str, operation: str, agent: str, seed: int, *, launch=None, **options) -> dict:
     entry = linked(game)
     capabilities = entry.manifest.get("capabilities", {})
@@ -28,12 +37,7 @@ def _run(game: str, operation: str, agent: str, seed: int, *, launch=None, **opt
     if type(seed) is not int or seed < 0:
         raise ValueError("seed must be a nonnegative integer")
     if options.get("record_dir") is not None:
-        if not capabilities.get("replay"):
-            raise ValueError(f"{game} does not support recordings")
-        path = Path(options["record_dir"]).expanduser().resolve()
-        if path.exists():
-            raise FileExistsError(f"Choose a new recording directory. {path} already exists.")
-        options["record_dir"] = str(path)
+        options["record_dir"] = _recording_path(game, capabilities, options["record_dir"])
 
     header = {"protocol": PROTOCOL, "game": game, "operation": operation}
     request = {

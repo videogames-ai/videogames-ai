@@ -1,10 +1,10 @@
 # Leaderboards
 
-Private matches are unranked. There are currently no public standings or score submissions. You can compare strategies with a [local benchmark](benchmarking.md) or invite another researcher to a [private match](online-matches.md).
+Private matches are unranked. There are currently no public standings or score submissions. You can compare strategies with a [local benchmark](benchmarking.md) or run a [private match](online-matches.md) on one computer.
 
 | Type | Status | Evidence |
 | --- | --- | --- |
-| Private match | SDK 0.2 preview | Two clients agree on the game |
+| Private match | Local practice in SDK 0.2.0 | Two clients agree on the game |
 | Daily leaderboard | Planned | An independent replay reproduces the result |
 | Official competition | Planned | Organizers run the submitted agents |
 
