@@ -1,8 +1,9 @@
 """Runner-side interface for a trusted game. Only explicitly exchanged data goes online."""
 
-import json
 import os
 import sys
+
+from ._rooms import LIMIT, decode, encode
 
 
 class Peer:
@@ -13,11 +14,11 @@ class Peer:
 
     def exchange(self, message: dict) -> dict:
         """Submit one public message and wait for the other seat at the same step."""
-        print(json.dumps(message, allow_nan=False), file=self._out, flush=True)
-        line = sys.stdin.buffer.readline(4098)
+        print(encode(message), file=self._out, flush=True)
+        line = sys.stdin.buffer.readline(LIMIT + 2)
         if not line:
             raise ConnectionError("Online session ended")
-        return json.loads(line)
+        return decode(line.rstrip(b"\r\n"))
 
     def close(self):
         self._out.close()

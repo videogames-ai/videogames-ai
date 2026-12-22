@@ -1,8 +1,12 @@
 """Private, unranked matches. The SDK owns connections and games own simulation."""
 
+import os
 import re
+import selectors
+import signal
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import suppress
 from functools import partial
@@ -11,9 +15,13 @@ from pathlib import Path
 from ._rooms import INVITE_SECONDS, LIMIT, decode, encode, local_room, remote_room
 from .agent import split_reference
 from .registry import linked
-from .runner import _check_match, _run
+from .runner import _check_match, _recording_path, _run
 
 PROTOCOL = "vgsai-online-v1"
+STARTUP_SECONDS = 120
+STEP_SECONDS = 30
+FINALIZE_SECONDS = 30
+KEEPALIVE_SECONDS = 5
 
 
 def _announce(code):
@@ -51,29 +59,70 @@ def _negotiate(link, game, role, options):
     return _options(settings)
 
 
+def _intervals(link, timeout):
+    deadline = time.monotonic() + timeout
+    while (remaining := deadline - time.monotonic()) > 0:
+        yield min(remaining, KEEPALIVE_SECONDS)
+        link.maintain()
+
+
+def _read_line(stream, reader, link, timeout):
+    if os.name == "posix":
+        # A forked worker can keep the write end open indefinitely. Never
+        # block in readline() or wait for EOF on cancellation, even mid-line.
+        line = bytearray()
+        for interval in _intervals(link, timeout):
+            if reader.select(interval):
+                chunk = stream.read1(LIMIT + 2 - len(line))
+                if not chunk:
+                    return bytes(line)
+                line.extend(chunk)
+                if b"\n" in chunk or len(line) >= LIMIT + 2:
+                    return bytes(line)
+    else:
+        # Windows selectors cannot monitor subprocess pipes.
+        read = reader.submit(stream.readline, LIMIT + 2)
+        for interval in _intervals(link, timeout):
+            if wait([read], timeout=interval).done:
+                return read.result()
+    raise TimeoutError("Local runner did not respond")
+
+
+def _finish_runner(process, link):
+    # The runner can close its protocol stream before saving the final report.
+    for interval in _intervals(link, FINALIZE_SECONDS):
+        try:
+            process.wait(timeout=interval)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+    raise TimeoutError("Game runner failed to exit")
+
+
 def drive(link, cmd, root, env):
     """Relay bounded runner messages in order. Never forward diagnostics or session files."""
     with (
         subprocess.Popen(
-            cmd, cwd=root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=2
+            cmd,
+            cwd=root,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=2,
+            start_new_session=os.name == "posix",
         ) as process,
-        ThreadPoolExecutor(1) as pool,
+        selectors.DefaultSelector() if os.name == "posix" else ThreadPoolExecutor(1) as reader,
     ):
         assert process.stdout and process.stdin
         step = 0
         try:
+            if os.name == "posix":
+                reader.register(process.stdout, selectors.EVENT_READ)
             while True:
-                read = pool.submit(process.stdout.readline, LIMIT + 2)
-                timeout = 120 if step == 0 else 30
-                for _ in range(timeout // 5):
-                    if wait([read], timeout=5).done:
-                        break
-                    link.maintain()
-                else:
-                    raise TimeoutError("Local runner did not respond")
-                line = read.result()
+                timeout = STARTUP_SECONDS if step == 0 else STEP_SECONDS
+                line = _read_line(process.stdout, reader, link, timeout)
                 if not line:
-                    process.wait(timeout=5)
+                    _finish_runner(process, link)
                     return process
                 if not line.endswith(b"\n"):
                     raise ValueError("Oversized runner message")
@@ -92,21 +141,27 @@ def drive(link, cmd, root, env):
                 process.stdin.write((encode(remote["data"]) + "\n").encode())
                 process.stdin.flush()
                 step += 1
-        except subprocess.TimeoutExpired as exc:
-            raise TimeoutError("Game runner failed to exit") from exc
         finally:
-            if process.poll() is None:
-                process.kill()
+            if process.returncode is None:
+                # Cancel workers in the runner's process group as well.
+                if os.name == "posix":
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGKILL)
+                else:
+                    process.kill()
                 process.wait()
 
 
 def _match(game, agent, *, code, options, local, watch, record_dir, announce):
     entry = linked(game)
-    if not entry.manifest.get("capabilities", {}).get("online"):
+    capabilities = entry.manifest.get("capabilities", {})
+    if not capabilities.get("online"):
         raise ValueError(f"{game} does not support online matches. Update the linked checkout.")
     split_reference(agent)
-    if record_dir is not None and Path(record_dir).expanduser().exists():
-        raise FileExistsError("Choose a new recording directory")
+    if record_dir is not None:
+        # Check before consuming a one-use invite. The runner checks again
+        # after negotiation in case a directory appeared while waiting.
+        record_dir = _recording_path(game, capabilities, record_dir)
     role = "host" if code is None else "guest"
     room = local_room if local else remote_room
     with room(game, code, announce) as link:
@@ -124,17 +179,26 @@ def _match(game, agent, *, code, options, local, watch, record_dir, announce):
                 record_dir=record_dir,
                 launch=partial(drive, link),
             )
+            for key in ("settings", "versions"):
+                if not isinstance(result.get(key), dict):
+                    raise TypeError(f"Invalid online {key}")
             matches = result.get("matches")
             if not isinstance(matches, list) or not matches:
                 raise ValueError("Online runner returned no matches")
             for row in matches:
                 _check_match(row)
-                if not row["completed"] or row.get("seed") != agreed["seed"]:
+                side = row.get("agent_side")
+                if not isinstance(side, str) or not side.strip():
+                    raise ValueError("Invalid online agent_side")
+                seed = row.get("seed")
+                if not row["completed"] or type(seed) is not int or seed != agreed["seed"]:
                     raise ValueError("Incomplete online match or incorrect seed")
             # Both runners must finish cleanly, including any local recording writes.
             done = {"complete": len(matches)}
             link.send(done)
-            if link.receive(30) != done:
+            # The other side may still need to finish its last step, close
+            # its protocol stream and flush recordings before confirming.
+            if link.receive(STEP_SECONDS + FINALIZE_SECONDS + KEEPALIVE_SECONDS) != done:
                 raise ConnectionError("Opponent did not confirm match completion")
             return {
                 **result,

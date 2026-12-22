@@ -18,6 +18,21 @@ The final job compares both services’ SHA-256 digests to the build artifacts. 
 
 ## Recover a failed run
 
-- **Before publishing to PyPI**. Inspect any existing draft and tag before retrying. A conflicting release, tag or package version stops the run. If GitHub already staged a draft, rerun only failed jobs in that workflow run to retain the tested artifacts and draft ID.
-- **PyPI succeeded but the last job failed**. Check the files on both services. Once the cause is resolved, rerun the failed `finish` job in the original run. It can verify an already public release without rewriting it. Starting another full run would build new archives.
-- **Incomplete uploads or mismatched files**. Stop and inspect the original artifacts, both published checksums and the source commit. Do not move an existing tag or replace files to force a match.
+Check which job failed in the original run. Stop if a tag points at a different commit, an uploaded file has a different checksum or you cannot establish which run created the draft.
+
+### The draft job failed
+
+The `draft` job refuses to reuse an existing release. If the job stopped after creating a partial draft, a retry alone will fail again.
+
+1. Confirm the run's `build` job succeeded, its `distributions` artifact is still available and `publish` never ran. Verify that this version has no files on PyPI. If the job failed before creating a draft, skip to step 4.
+2. In GitHub Releases, check that the release is still marked **Draft**. Match its release ID or draft URL and target commit to the failed run. Compare any uploaded assets with the original artifact.
+3. Only if those checks pass, delete that unpublished draft from [Releases](https://github.com/videogames-ai/videogames-ai/releases). Leave any Git tag intact.
+4. In the original Actions run, select **Re-run failed jobs**. The draft job will use the original tested distributions.
+
+### The publish job failed
+
+Keep the successful GitHub draft. If PyPI received no files, fix the publishing issue and re-run failed jobs in the original run to reuse the draft ID and artifacts. If PyPI received any files, stop and reconcile their checksums with the original build before attempting recovery. An uploaded version cannot simply be overwritten.
+
+### The finish job failed
+
+If PyPI succeeded, check both services and resolve the failure. Re-run only `finish` in the original run. It can verify an already public release without rewriting it. Starting another full run would build new archives.

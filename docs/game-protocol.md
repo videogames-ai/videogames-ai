@@ -102,6 +102,10 @@ for newline-delimited JSON. Subsequent stdout goes to stderr. Call
 `peer.exchange(public_dict)` once per synchronization point and validate its
 return value in the game. Each envelope including its sequence number is
 limited to 4096 encoded bytes. Only exchange data intended for the opponent.
-Close the peer in a finally block. Return `matches` with agent-relative
-scores, sides, seed and completion, plus settings and versions. The SDK
-confirms both runners completed before returning success.
+Close the peer in a finally block. After closing the stream, the runner has
+up to 30 seconds to finish recordings, write the response and exit.
+The result must contain `settings` and `versions` objects and a nonempty
+`matches` array. Each match needs a nonempty `agent_side` string, the agreed
+integer `seed`, integer `score_for` and `score_against` values relative to the
+agent, and `completed` set to `true`. Both clients validate their local
+results before confirming completion.

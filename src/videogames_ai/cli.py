@@ -70,7 +70,7 @@ def parser(*, json_errors=False) -> argparse.ArgumentParser:
     return root
 
 
-def _check_output(path: Path, record_dir: Path | None) -> None:
+def _check_output(path: Path, record_dir: Path | None) -> Path:
     # Check the closest existing directory without creating the runner's recording directory.
     target = path.expanduser().resolve()
     if record_dir is not None and record_dir.expanduser().resolve().is_relative_to(target):
@@ -80,10 +80,11 @@ def _check_output(path: Path, record_dir: Path | None) -> None:
             raise ValueError(f"Expected a report file: {target}")
         if not os.access(target, os.W_OK):
             raise PermissionError(f"Cannot write report: {target}")
-        return
+        return target
     parent = next((directory for directory in target.parents if directory.exists()), None)
     if parent is None or not parent.is_dir() or not os.access(parent, os.W_OK | os.X_OK):
         raise ValueError(f"Cannot create report at {target}")
+    return target
 
 
 def _run(args) -> tuple[dict, bool]:
@@ -114,8 +115,7 @@ def _run(args) -> tuple[dict, bool]:
     if not settings.get("game") or not settings.get("agent"):
         raise ValueError("Specify GAME and --agent module:Class or run from a vgsai project")
     if args.command in ("host", "join"):
-        if args.output:
-            _check_output(args.output, args.record_dir)
+        output = _check_output(args.output, args.record_dir) if args.output else None
         kwargs = {
             "game": settings["game"],
             "agent": settings["agent"],
@@ -132,9 +132,9 @@ def _run(args) -> tuple[dict, bool]:
             )
         else:
             result = join(**kwargs, code=args.code)
-        if args.output:
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(
+        if output:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(
                 json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
             )
         return result, True
@@ -144,13 +144,12 @@ def _run(args) -> tuple[dict, bool]:
         settings.pop("opponent", None)
         match = play(**settings, human_side=args.human_side)
         return match, match["completed"] or match["user_quit"]
-    if args.output:
-        _check_output(args.output, args.record_dir)
+    output = _check_output(args.output, args.record_dir) if args.output else None
     if args.ruleset:
         settings["ruleset"] = args.ruleset
     report = benchmark(**settings, seconds=args.seconds, record_dir=args.record_dir)
-    if args.output:
-        report.save(args.output)
+    if output:
+        report.save(output)
     return report.to_dict(), report.complete
 
 

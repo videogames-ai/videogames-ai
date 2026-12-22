@@ -41,7 +41,7 @@ else:
     print(result.matches, result.missing)
 ```
 
-`vg.benchmark` defaults to one pair with seed 42. Optional arguments are `opponent`, `fixture`, `seconds`, `record_dir` and, in SDK 0.2, `ruleset`. Each additional pair increments the seed.
+`vg.benchmark` defaults to one pair with seed 42. Optional arguments are `opponent`, `fixture`, `seconds`, `record_dir` and `ruleset`. Each additional pair increments the seed.
 
 ### BenchmarkResult
 
@@ -63,7 +63,7 @@ print(match["completed"], match["user_quit"])
 
 ## Host or join a match
 
-The SDK 0.2 preview adds `vg.host` and `vg.join`. Run these local practice examples in separate processes from two agent directories. See [Online Matches](online-matches.md) for availability and privacy details.
+SDK 0.2.0 adds `vg.host` and `vg.join`. Run these local practice examples in separate processes from two agent directories. See [Online Matches](online-matches.md) for availability and privacy details.
 
 ```python
 import videogames_ai as vg

@@ -28,6 +28,8 @@ if request["operation"] == "online":
     assert message == {"seed": seed, "buttons": 1 - own}
     peer.close()
     result = {
+        "settings": {"seed": seed},
+        "versions": {"duel": "1.0"},
         "matches": [
             {
                 "seed": seed,
@@ -36,7 +38,7 @@ if request["operation"] == "online":
                 "score_for": own,
                 "score_against": 1 - own,
             }
-        ]
+        ],
     }
 elif request["operation"] == "play":
     result = {

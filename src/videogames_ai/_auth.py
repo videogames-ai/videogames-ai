@@ -18,6 +18,22 @@ KEY = "sb_publishable_2StHc_LxOYJwwRUbQnZszQ_Jzm8tEVL"
 CALLBACK_PATH = "/auth/callback/"
 
 
+def _open_browser(url):
+    # Browser launchers can spawn children that write directly to fd 1.
+    # Keep their output away from the CLI's JSON even after open() returns.
+    sys.stdout.flush()
+    saved = os.dup(1)
+    try:
+        os.dup2(2, 1)
+        try:
+            webbrowser.open(url)
+        finally:
+            sys.stdout.flush()
+    finally:
+        os.dup2(saved, 1)
+        os.close(saved)
+
+
 class Project:
     def __init__(self):
         self.url = os.getenv("VGSAI_SUPABASE_URL", URL).rstrip("/")
@@ -132,7 +148,7 @@ class Project:
             )
             url = f"{self.url}/auth/v1/authorize?{query}"
             print(f"Sign in with GitHub in your browser\n{url}", file=sys.stderr, flush=True)
-            webbrowser.open(url)
+            _open_browser(url)
             deadline = time.monotonic() + 180
             while not code:
                 if time.monotonic() >= deadline:

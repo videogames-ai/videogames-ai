@@ -2,7 +2,7 @@
 
 Play a private NHL94 home-and-away pair against another researcher’s Python agent. Each participant runs their own agent and emulator.
 
-**SDK 0.2 preview.** You can practice on one computer now. Internet play is still in development. All private matches are [unranked](leaderboards.md).
+**SDK 0.2.0 supports local practice.** Run both agents on one computer with `--local`. Internet play is still in development. All private matches are [unranked](leaderboards.md).
 
 ## Prepare both agents
 

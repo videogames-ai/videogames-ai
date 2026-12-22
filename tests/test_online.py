@@ -6,10 +6,12 @@ import subprocess
 import sys
 import unittest
 from collections import deque
+from contextlib import nullcontext
 from http.client import HTTPConnection
 from http.server import HTTPServer
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from textwrap import dedent
 from threading import Thread
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
@@ -49,8 +51,9 @@ class OnlineTests(unittest.TestCase):
                 self.assertIn("Invite", invitation)
                 code = invitation.strip().split()[-1]
                 guest = subprocess.run(
-                    [*cli, "join", code, "--local", "--output", "pair.json"],
+                    [*cli, "join", code, "--local", "--output", "~/runs/pair.json"],
                     cwd=self.base / "two",
+                    env={**os.environ, "HOME": str(self.base), "USERPROFILE": str(self.base)},
                     text=True,
                     capture_output=True,
                     timeout=15,
@@ -65,11 +68,86 @@ class OnlineTests(unittest.TestCase):
         self.assertIn("Unranked", guest.stdout)
         self.assertNotIn(code, out + guest.stdout)
         self.assertNotIn("private", out + err + guest.stdout + guest.stderr)
-        host, other = json.loads(out), json.loads((self.base / "two/pair.json").read_text())
+        self.assertFalse((self.base / "two/~").exists())
+        host, other = json.loads(out), json.loads((self.base / "runs/pair.json").read_text())
         self.assertEqual(host["verification"], "unverified")
         self.assertTrue(host["complete"])
+        self.assertEqual(host["settings"], {"seed": 92})
+        self.assertEqual(other["versions"], {"duel": "1.0"})
         self.assertEqual(other["matches"][0]["seed"], 92)
         self.assertEqual(host["matches"][0]["score_for"], other["matches"][0]["score_against"])
+
+    def test_unsupported_recording_never_opens_a_room(self):
+        options = {"agent": "policy:Bot", "record_dir": self.base / "new"}
+        with (
+            patch("videogames_ai.online.remote_room") as remote,
+            patch("videogames_ai.online.local_room") as local,
+        ):
+            with self.assertRaisesRegex(ValueError, "does not support recordings"):
+                vg.join("duel", "unused", **options)
+            with self.assertRaisesRegex(ValueError, "does not support recordings"):
+                vg.host("duel", local=True, **options)
+            remote.assert_not_called()
+            local.assert_not_called()
+
+    def test_invalid_results_abort_before_completion(self):
+        row = {"completed": True, "score_for": 1, "score_against": 0, "seed": 42}
+        valid = {"settings": {}, "versions": {}, "matches": [dict(row, agent_side="home")]}
+        cases = [
+            ({"matches": valid["matches"], "versions": {}}, "settings"),
+            ({"matches": valid["matches"], "settings": {}}, "versions"),
+            (dict(valid, settings=[]), "settings"),
+            (dict(valid, versions="1"), "versions"),
+            (dict(valid, matches=[row]), "agent_side"),
+            (dict(valid, matches=[dict(row, agent_side=" ")]), "agent_side"),
+            (dict(valid, matches=[dict(row, agent_side=1)]), "agent_side"),
+        ]
+        for result, error in cases:
+            link = Mock()
+            with (
+                self.subTest(result=result),
+                patch("videogames_ai.online.local_room", return_value=nullcontext(link)),
+                patch("videogames_ai.online._negotiate", return_value={"seed": 42}),
+                patch("videogames_ai.online._run", return_value=result),
+                self.assertRaisesRegex((TypeError, ValueError), error),
+            ):
+                vg.host("duel", agent="policy:Bot", local=True)
+            link.send.assert_called_once_with({"abort": True})
+            link.receive.assert_not_called()
+
+    def test_browser_and_its_children_cannot_write_to_json_stdout(self):
+        # Exercise actual file descriptors without redirecting the test process.
+        script = dedent("""
+            import json, os, subprocess, sys
+            from unittest.mock import patch
+            from videogames_ai._auth import _open_browser
+
+            def noisy_browser(url):
+                print("launcher output")
+                os.write(1, b"direct output\\n")
+                subprocess.run([sys.executable, "-c", "print('child output')"], check=True)
+                if url == "failed":
+                    raise OSError("browser failed")
+
+            with patch("webbrowser.open", noisy_browser):
+                _open_browser("ok")
+                os.write(1, b'{"ok":')
+                try:
+                    _open_browser("failed")
+                except OSError:
+                    print(json.dumps(True) + "}")
+        """)
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=self.base,
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+        self.assertEqual(json.loads(result.stdout), {"ok": True})
+        for diagnostic in ("launcher output", "direct output", "child output"):
+            self.assertEqual(result.stderr.count(diagnostic), 2)
 
     def test_bad_invite_and_settings_never_launch_a_game(self):
         with self.assertRaises(ValueError):
